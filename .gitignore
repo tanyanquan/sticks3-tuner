@@ -1,0 +1,17 @@
+# ESP-IDF build output
+/build/
+
+# Generated config — sdkconfig.defaults is the source of truth
+/sdkconfig
+/sdkconfig.old
+
+# Managed components are re-fetched from the registry on build
+# (dependencies.lock IS committed so versions stay reproducible)
+/managed_components/
+
+# Editor / OS
+/.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db

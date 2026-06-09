@@ -1,0 +1,103 @@
+# StickS3 Tuner
+
+A portable chromatic instrument tuner for the **M5Stack StickS3** (ESP32-S3-PICO-1-N8R8), built on ESP-IDF v6.0.1.
+
+```
+mic (ES8311 / I2S) -> YIN pitch detection -> nearest note + cents -> LCD (LVGL)
+```
+
+The screen shows the nearest note (e.g. `A4`), a centered cents bar, and the detected
+frequency. It turns **green** when within ±5 cents, amber when off pitch, and shows
+`--` when no note is present. Works for guitar, bass, ukulele, voice, etc.
+
+## Layout
+
+| File | Role |
+|------|------|
+| `main/board.h` | All StickS3 GPIO / I2C / I2S pin assignments |
+| `main/power.c` | M5PM1 PMIC bring-up — enables the L3B rail (codec + LCD backlight) |
+| `main/audio.c` | ES8311 codec + I2S-std RX, `audio_read()` |
+| `main/pitch.c` | FFT-accelerated autocorrelation pitch estimator (esp-dsp SIMD) |
+| `main/note.c`  | Frequency → note name + cents (adjustable A4 reference) |
+| `main/buttons.c` | Front/side buttons → play tone / reference toggle |
+| `main/imu.c`   | BMI270 tilt → playback-note selector |
+| `main/ir.c`    | IR TX/RX (NEC via RMT) — the prank easter egg |
+| `main/ui.c`    | ST7789 + LVGL 9 tuner screen |
+| `main/sticks3_tuner.c` | `app_main`: power, I2C bus, analysis task |
+
+Managed dependencies (auto-fetched on first build): `espressif/esp_codec_dev`,
+`espressif/esp-dsp`, `espressif/bmi270`, `lvgl/lvgl`.
+
+## Build & flash
+
+```sh
+idf.py set-target esp32s3
+idf.py build
+idf.py -p COMx flash monitor      # replace COMx with the StickS3 port
+```
+
+## On-device tuning knobs
+
+These depend on the exact panel/board revision — adjust if needed and rebuild:
+
+- **No sound / mic silent** — the ES8311 rail (L3B) is enabled by `power.c` over the
+  M5PM1 PMIC at boot. The startup I2C scan should list `0x18` (codec), `0x68` (IMU),
+  `0x6e` (PMIC); if `0x18` is missing, L3B didn't come up. The codec is configured
+  **mono / left slot**; a *stereo* config reads all-zeros on this codec. **Mic data
+  pin:** the mic (codec DOUT) is on **GPIO16**, speaker (codec DIN) on **GPIO14** —
+  the reverse of the M5 web docs (see `board.h`). Reading the wrong one gives exact
+  `0x0000`. Mic gain: `MIC_GAIN_DB` in `audio.c` (42 dB).
+- **Speaker hiss (optional)** — the codec runs full-duplex (`WORK_MODE_BOTH`). If the
+  speaker hisses at idle, switch to input-only: `WORK_MODE_ADC` / `DEV_TYPE_IN` and a
+  RX-only I2S channel in `audio.c`.
+- **Display shifted** — tweak `BOARD_LCD_X_GAP` / `BOARD_LCD_Y_GAP` in `board.h`.
+- **Display mirrored / upside-down** — adjust `esp_lcd_panel_mirror` / `swap_xy` in `ui.c`.
+- **Colors wrong** — flip `rgb_ele_order` (BGR↔RGB) or `esp_lcd_panel_invert_color` in `ui.c`.
+- **Backlight inverted** — flip `BOARD_LCD_BL_ON` in `board.h`.
+- **Sensitivity / stability** — pitch detection is FFT-accelerated autocorrelation
+  (esp-dsp SIMD) over a 4096-sample window, sliding by `HOP_SAMPLES` (~15 updates/s).
+  To pick up weaker signals, lower `RMS_GATE` / `CLARITY_GATE` in `pitch.c` or raise
+  `MIC_GAIN_DB`. To reject noise blips, raise them. `HOLD_FRAMES` in `sticks3_tuner.c`
+  controls how long a note lingers as a string decays; `PITCH_WINDOW` (must stay a
+  power of two, and `<= CONFIG_DSP_MAX_FFT_SIZE`) trades latency for low-note SNR.
+
+## Controls
+
+- **KEY1 (front, GPIO11) — play + tilt-bend.** Hold to play a reference tone out
+  the speaker; **while held**, tilt the stick (Y axis) to slide the note up/down
+  semitone by semitone (range **D4–D6**), faster the more you tilt, hold level to
+  settle. The mic picks up the speaker, so the played note shows on the main
+  display. Tone synth in `audio_tone_start/feed/stop()`; tilt in `imu.c`
+  (BMI270 accelerometer, only active while KEY1 is held). The AW8737 amp is
+  enabled on the first press — with a short `AMP_SETTLE_MS` delay so its power-on
+  transient settles into silence before the tone — and lazily disabled
+  `AMP_HOLD_MS` after the last tone to save power.
+- **KEY2 (side, GPIO12)** — toggle the **A4 reference** between **442** (default,
+  Chinese-orchestra standard) and **440**. Shown top-left as `A=NNN`.
+- **Battery** level shown top-right (read from the PMIC `VBAT` register).
+
+### Easter egg (IR prank) 🎵
+
+The device always listens on IR (RX GPIO42). **Press KEY1 five times quickly while
+the tuner is reading F4** to enter a hidden **prank mode** (small `IR` shows up top):
+- **KEY1** transmits an IR signature (TX GPIO46, 38 kHz NEC).
+- **KEY2** exits.
+
+Any StickS3 running this firmware that *receives* the signature flashes a big music
+note for 2 s — so point it at your orchestra mates' tuners and watch. Signature +
+trigger note are tunable in `ir.c` / `buttons.c`.
+
+Battery measures:
+- **Backlight** PWM-dimmed to `BL_LEVEL_IDLE` after `BL_IDLE_TIMEOUT_MS` of no
+  activity (no detected pitch, button, or movement), full brightness on any
+  activity — the largest saver (tunables in `ui.c`).
+- **CPU at 80 MHz** (`sdkconfig.defaults`) — halves active CPU power; FFT + LVGL
+  still fit. Peripheral clocks (I2S/SPI) are PLL-sourced and unaffected.
+- **Speaker amp** enabled only around tone playback (lazy-disabled after
+  `AMP_HOLD_MS`), not held on continuously.
+
+Note spelling uses the common band/orchestra mix — sharps for C#/F#/G#, flats for
+Eb/Bb (`NAMES[]` in `note.c`).
+
+Tone too loud/quiet or silent? Adjust `TONE_VOL`/`TONE_AMP` in `audio.c` and
+`AW8737_GAIN_PULSES` (1–3) / `AW8737_MODE_GPIO` in `power.c`.
