@@ -89,9 +89,21 @@ note for 2 s — so point it at your orchestra mates' tuners and watch. Signatur
 trigger note are tunable in `ir.c` / `buttons.c`.
 
 Battery measures:
-- **Backlight** PWM-dimmed to `BL_LEVEL_IDLE` after `BL_IDLE_TIMEOUT_MS` of no
-  activity (no detected pitch, button, or movement), full brightness on any
-  activity — the largest saver (tunables in `ui.c`).
+- **Backlight** PWM-dimmed to `BL_LEVEL_IDLE` after `BL_IDLE_TIMEOUT_MS` (20 s) of
+  no activity, full brightness on any activity — the largest saver (tunables in
+  `ui.c`). "Activity" = a button, movement, or *sustained* close-mic playing
+  (`ACTIVITY_FRAMES` / `ACTIVITY_LEVEL` in `sticks3_tuner.c`), **not** any detected
+  pitch — so stray room noise in a band/orchestra setting doesn't keep it lit (or
+  block the power-off below).
+- **Idle auto-power-off** — after `SHUTDOWN_WARN_MS` (2 min) of inactivity a
+  `SHUTDOWN_GRACE_MS` (15 s) on-screen countdown ("Powering off in Ns, tap to keep
+  awake") appears, and the device powers off when it elapses; any activity cancels
+  it. Off is a true hard-off via the M5PM1 `SYS_CMD` power-off command (`power_off()`
+  clears `HOLD_CFG` first so no rail stays latched, with an ESP deep-sleep/KEY1-wake
+  backstop); the device restarts on the power button. **Skipped while on USB-C
+  power** — `power_external_present()` reads the PMIC `PWR_SRC` register (5VIN
+  present), so it stays on whether charging or just powered. Timeouts are tunable
+  in `ui.c`.
 - **CPU at 80 MHz** (`sdkconfig.defaults`) — halves active CPU power; FFT + LVGL
   still fit. Peripheral clocks (I2S/SPI) are PLL-sourced and unaffected.
 - **Speaker amp** enabled only around tone playback (lazy-disabled after

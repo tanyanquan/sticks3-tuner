@@ -28,6 +28,16 @@ static const char *TAG = "tuner";
 #define HOP_SAMPLES   1024                       /* slide step (~64 ms @ 16 kHz) */
 #define HOLD_FRAMES   6                          /* keep last note ~0.4 s through decay */
 
+/* "Activity" for the backlight/auto-power-off timer means the user is actually
+ * playing into the close mic — a *sustained, loud* note — not a stray ambient
+ * sound that merely cleared the detection gate. Without this, room noise in a
+ * band/orchestra setting keeps pinging activity and the device never dims or
+ * powers off. ACTIVITY_LEVEL is a mic-RMS floor and is environment-dependent:
+ * it's defaulted low (safe — never powers off mid-note), watch the "lvl" in the
+ * per-note log and raise it to sit between your instrument and the room. */
+#define ACTIVITY_FRAMES  15                      /* ~1 s of sustained note before it counts */
+#define ACTIVITY_LEVEL   200.0f                  /* min mic RMS for "playing" vs ambient (TUNE) */
+
 /* Sliding analysis buffer (file-static to keep it off the task stack). */
 static int16_t s_window[PITCH_WINDOW];
 
@@ -60,6 +70,7 @@ static void tuner_task(void *arg)
     bool  have_ema = false;
     tuner_display_t last = { 0 }; /* last detected note, for note-hold */
     int   hold = 0;
+    int   act_run = 0;            /* consecutive loud, voiced frames (real playing) */
     int   batt_pct = -1;          /* cached battery level */
     unsigned batt_count = 0;
 
@@ -104,8 +115,17 @@ static void tuner_task(void *arg)
                 s_detected_midi = nt.midi;
                 last = d;
                 hold = HOLD_FRAMES;
-                ESP_LOGI(TAG, "%s%d  %+.0f cents  (%.1f Hz, conf %.2f)",
-                         d.note, d.octave, d.cents, d.freq_hz, p.confidence);
+
+                /* Count consecutive loud, voiced frames so only sustained close-mic
+                 * playing — not a transient room noise — registers as activity. */
+                if (audio_level() >= ACTIVITY_LEVEL) {
+                    if (act_run < ACTIVITY_FRAMES) act_run++;
+                } else {
+                    act_run = 0;
+                }
+
+                ESP_LOGI(TAG, "%s%d  %+.0f cents  (%.1f Hz, conf %.2f, lvl %.0f)",
+                         d.note, d.octave, d.cents, d.freq_hz, p.confidence, audio_level());
             }
         } else if (hold > 0) {
             /* Keep showing the last note while a plucked string decays. */
@@ -114,10 +134,13 @@ static void tuner_task(void *arg)
         } else {
             have_ema = false;
             s_detected_midi = -1;
+            act_run = 0;
         }
 
-        if (d.voiced) {
-            ui_ping_activity();   /* sound keeps the backlight bright */
+        /* Only sustained playing (not a stray ambient blip) keeps the device
+         * awake; the display itself still updates on any detected pitch. */
+        if (act_run >= ACTIVITY_FRAMES) {
+            ui_ping_activity();
         }
 
         d.ref_hz = (int)(note_get_a4() + 0.5f);

@@ -8,6 +8,7 @@
 #include <sys/lock.h>
 #include "ui.h"
 #include "board.h"
+#include "power.h"
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "driver/ledc.h"
@@ -56,6 +57,7 @@ static lv_obj_t *s_chart;        /* scrolling cents-over-time history */
 static lv_chart_series_t *s_series;
 static lv_obj_t *s_emoji;        /* big music note (IR easter egg) */
 static lv_obj_t *s_irmode;       /* small "IR" indicator (prank mode) */
+static lv_obj_t *s_shutdown;     /* idle auto-power-off countdown overlay */
 
 static volatile TickType_t s_emoji_until;   /* show emoji while now < this */
 static volatile bool       s_ir_mode;
@@ -95,7 +97,14 @@ static void tick_cb(void *arg)
 #define BL_DUTY_MAX        255
 #define BL_LEVEL_ACTIVE    100          /* % brightness in use */
 #define BL_LEVEL_IDLE      8            /* % after inactivity (saves battery) */
-#define BL_IDLE_TIMEOUT_MS 15000
+#define BL_IDLE_TIMEOUT_MS 20000        /* dim the backlight after 20 s idle */
+
+/* Idle auto-power-off (suppressed while on USB power, see power_external_present).
+ * After SHUTDOWN_WARN_MS of inactivity a SHUTDOWN_GRACE_MS countdown appears that
+ * any activity cancels; the device powers off when it elapses. Generous, because
+ * "paused to talk to a stand partner" must not read as "done". */
+#define SHUTDOWN_WARN_MS   120000       /* show the power-off countdown after 2 min idle */
+#define SHUTDOWN_GRACE_MS   15000       /* countdown length before off (tap to cancel) */
 
 static volatile TickType_t s_last_activity;
 
@@ -333,6 +342,22 @@ static void build_screen(void)
     lv_label_set_text(s_irmode, "IR");
     lv_obj_align(s_irmode, LV_ALIGN_TOP_MID, 0, 4);
     lv_obj_add_flag(s_irmode, LV_OBJ_FLAG_HIDDEN);
+
+    /* Idle auto-power-off countdown (hidden until the warning window). */
+    s_shutdown = lv_label_create(scr);
+    lv_obj_set_width(s_shutdown, BOARD_LCD_H_RES - 8);
+    lv_label_set_long_mode(s_shutdown, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(s_shutdown, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(s_shutdown, lv_color_hex(0xFFCC33), 0);
+    lv_obj_set_style_bg_color(s_shutdown, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(s_shutdown, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_all(s_shutdown, 8, 0);
+    lv_obj_set_style_radius(s_shutdown, 8, 0);
+    lv_obj_set_style_border_color(s_shutdown, lv_color_hex(0xFFCC33), 0);
+    lv_obj_set_style_border_width(s_shutdown, 1, 0);
+    lv_label_set_text(s_shutdown, "");
+    lv_obj_align(s_shutdown, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_add_flag(s_shutdown, LV_OBJ_FLAG_HIDDEN);
 }
 
 static void apply(const tuner_display_t *d)
@@ -386,7 +411,28 @@ static void apply(const tuner_display_t *d)
 static void lvgl_task(void *arg)
 {
     uint32_t delay = 10;
+    int  bl_cur = -1;
+    bool shutdown_shown = false;
+    bool external = false;
+    TickType_t last_ext_poll = 0;
+
     while (1) {
+        TickType_t now  = xTaskGetTickCount();
+        TickType_t idle = now - s_last_activity;
+
+        /* External-power (PMIC charge) state is an I2C read — poll it ~1 Hz and
+         * cache, rather than every LVGL frame. */
+        if (now - last_ext_poll >= pdMS_TO_TICKS(1000)) {
+            external = power_external_present();
+            last_ext_poll = now;
+        }
+
+        /* Idle auto-power-off, suppressed while on USB power. The final
+         * SHUTDOWN_WARN_MS show a countdown that any activity (ui_ping_activity)
+         * cancels by resetting s_last_activity. */
+        bool warn = !external && idle >= pdMS_TO_TICKS(SHUTDOWN_WARN_MS);
+        bool kill = !external && idle >= pdMS_TO_TICKS(SHUTDOWN_WARN_MS + SHUTDOWN_GRACE_MS);
+
         _lock_acquire(&s_lvgl_lock);
 
         /* Pull in the newest reading, if any. */
@@ -417,16 +463,37 @@ static void lvgl_task(void *arg)
             else           lv_obj_add_flag(s_irmode, LV_OBJ_FLAG_HIDDEN);
         }
 
+        /* Shutdown countdown overlay. */
+        if (warn && !kill) {
+            uint32_t rem_ms = (pdMS_TO_TICKS(SHUTDOWN_WARN_MS + SHUTDOWN_GRACE_MS) - idle) * portTICK_PERIOD_MS;
+            int secs = (int)((rem_ms + 999) / 1000);
+            if (secs < 1) secs = 1;
+            if (secs > SHUTDOWN_GRACE_MS / 1000) secs = SHUTDOWN_GRACE_MS / 1000;
+            lv_label_set_text_fmt(s_shutdown, "Powering off in %ds\ntap to keep awake", secs);
+            if (!shutdown_shown) {
+                lv_obj_clear_flag(s_shutdown, LV_OBJ_FLAG_HIDDEN);
+                shutdown_shown = true;
+            }
+        } else if (shutdown_shown) {
+            lv_obj_add_flag(s_shutdown, LV_OBJ_FLAG_HIDDEN);
+            shutdown_shown = false;
+        }
+
         delay = lv_timer_handler();
         _lock_release(&s_lvgl_lock);
 
-        /* Dim the backlight after inactivity (biggest battery saver). */
-        static int bl_cur = -1;
-        TickType_t idle = xTaskGetTickCount() - s_last_activity;
-        int want = (idle > pdMS_TO_TICKS(BL_IDLE_TIMEOUT_MS)) ? BL_LEVEL_IDLE : BL_LEVEL_ACTIVE;
+        /* Backlight: full during the countdown so the warning is readable, dim
+         * after BL_IDLE_TIMEOUT_MS of inactivity otherwise (biggest saver). */
+        int want = (warn || idle <= pdMS_TO_TICKS(BL_IDLE_TIMEOUT_MS))
+                       ? BL_LEVEL_ACTIVE : BL_LEVEL_IDLE;
         if (want != bl_cur) {
             bl_cur = want;
             backlight_set(want);
+        }
+
+        if (kill) {
+            backlight_set(0);
+            power_off();          /* cuts the rail / deep-sleeps; does not return */
         }
 
         if (delay == LV_NO_TIMER_READY || delay > 50) {

@@ -15,6 +15,8 @@
 #include "board.h"
 #include "esp_check.h"
 #include "esp_log.h"
+#include "esp_sleep.h"
+#include "driver/rtc_io.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -24,12 +26,22 @@ static const char *TAG = "power";
 #define REG_DEVICE_ID   0x00
 #define REG_PWR_CFG     0x06
 #define REG_HOLD_CFG    0x07
+#define REG_PWR_SRC     0x04    /* power-source status (R): [0]=5VIN [1]=5VINOUT [2]=BAT */
+#define REG_SYS_CMD     0x0c    /* system command (W): KEY 0xA<<4 | CMD (01=off,10=reset) */
 #define REG_GPIO_MODE   0x10
 #define REG_GPIO_OUT    0x11
 #define REG_GPIO_DRV    0x13
 #define REG_GPIO_FUNC0  0x16
 #define REG_VBAT_L      0x22
 #define REG_VBAT_H      0x23
+
+/* PWR_SRC bit0 = external 5 V input (USB-C) present. Unlike a charger STAT line
+ * this is true whether charging OR just powered with a full battery (M5PM1
+ * manual rev 1.9, §IV.1: PWR_SRC). */
+#define PWR_SRC_5VIN      (1u << 0)
+
+/* SYS_CMD hard power-off: KEY nibble 0xA in [7:4] + CMD 01 (power off) in [1:0]. */
+#define SYS_CMD_POWEROFF  0xA1
 
 /* The AW8737 speaker-amp MODE pin is PMIC GPIO 3 ("speaker pulse control").
  * Driving it high enables the amp; low shuts it down. (Pulsing it via REG 0x53
@@ -114,6 +126,38 @@ esp_err_t power_speaker(bool on)
     pmic_update(REG_GPIO_MODE,  bit, true);    /* output */
     pmic_update(REG_GPIO_DRV,   bit, false);   /* low drive */
     return pmic_update(REG_GPIO_OUT, bit, on); /* high = amp on */
+}
+
+bool power_external_present(void)
+{
+    uint8_t src = 0;
+    if (pmic_read(REG_PWR_SRC, &src) != ESP_OK) {
+        return false;   /* can't tell -> allow normal idle behaviour */
+    }
+    return (src & PWR_SRC_5VIN) != 0;   /* USB-C 5 V present (charging or full) */
+}
+
+void power_off(void)
+{
+    ESP_LOGW(TAG, "idle timeout -> powering off");
+    power_speaker(false);
+
+    /* Clear HOLD_CFG first: power_init holds the 3.3V LDO on (bit5), and per the
+     * M5PM1 power-off flow a held rail stays up across a power-off. If the ESP is
+     * fed from that LDO, a bare SYS_CMD would leave it running — so drop all
+     * retention, then issue the documented hard power-off (KEY 0xA | CMD 01). The
+     * device powers back on with the power button. */
+    pmic_write(REG_HOLD_CFG, 0x00);
+    pmic_write(REG_SYS_CMD,  SYS_CMD_POWEROFF);
+    vTaskDelay(pdMS_TO_TICKS(100));
+
+    /* Backstop: if the system is somehow still powered, fall into ESP deep sleep
+     * and wake on KEY1 so we still reach a low-power state. */
+    ESP_LOGW(TAG, "still powered after SYS_CMD power-off; deep sleep (wake on KEY1)");
+    rtc_gpio_pullup_en((gpio_num_t)BOARD_BTN_KEY1_GPIO);
+    rtc_gpio_pulldown_dis((gpio_num_t)BOARD_BTN_KEY1_GPIO);
+    esp_sleep_enable_ext1_wakeup_io(1ULL << BOARD_BTN_KEY1_GPIO, ESP_EXT1_WAKEUP_ANY_LOW);
+    esp_deep_sleep_start();
 }
 
 /* Rough Li-ion (1S) voltage -> percent curve. */
