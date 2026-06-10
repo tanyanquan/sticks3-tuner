@@ -123,3 +123,13 @@ Eb/Bb (`NAMES[]` in `note.c`).
 
 Tone too loud/quiet or silent? Adjust `TONE_VOL`/`TONE_AMP` in `audio.c` and
 `AW8737_GAIN_PULSES` (1–3) / `AW8737_MODE_GPIO` in `power.c`.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE). Use it freely (including commercially); just keep
+the copyright notice.
+
+Third-party code keeps its own license: `main/ir_nec_encoder.{c,h}` is from the
+ESP-IDF examples and stays **Apache-2.0** (see its SPDX header), and the managed
+dependencies are under their own terms (`esp_codec_dev` / `esp-dsp` / `bmi270`:
+Apache-2.0; `lvgl`: MIT).
