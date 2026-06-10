@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StickS3 Tuner — Quick Start</title>
+<style>
+  :root{ --blue:#1f9dff; --ink:#11151b; --muted:#6b7480; --green:#22b03a; --amber:#ff9f0a; --line:#e3e7ec; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:#e9edf1; color:var(--ink);
+        font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .sheet{ max-width:820px; margin:22px auto; background:#fff; border-radius:14px;
+          box-shadow:0 8px 30px rgba(20,30,50,.14); overflow:hidden; }
+
+  header{ position:relative; overflow:hidden; padding:22px 26px 18px 26px; border-bottom:3px solid var(--blue); }
+  .ribbon{ position:absolute; top:24px; left:-54px; width:180px; text-align:center;
+           transform:rotate(-45deg); background:var(--blue); color:#fff;
+           font-weight:800; font-size:11px; letter-spacing:.16em;
+           padding:5px 0; box-shadow:0 2px 6px rgba(0,0,0,.18); }
+  header h1{ margin:0 0 2px 86px; font-size:27px; font-weight:800; letter-spacing:.01em; }
+  header p{ margin:0 0 0 86px; color:var(--muted); font-size:13px; font-weight:600; }
+  .logo{ position:absolute; right:24px; top:22px; font-weight:800; font-size:13px; color:var(--muted); letter-spacing:.1em; }
+
+  .diagrams{ display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:8px 14px 4px; }
+  @media (max-width:640px){ .diagrams{ grid-template-columns:1fr; } }
+  .diagrams figure{ margin:0; }
+  .cap{ text-align:center; font-weight:800; font-size:12px; letter-spacing:.12em; color:var(--muted);
+        text-transform:uppercase; margin:2px 0 0; }
+  svg{ display:block; width:100%; height:auto; }
+  .lbl{ font:800 12px -apple-system,"Segoe UI",Roboto,Arial,sans-serif; fill:var(--ink); letter-spacing:.02em; }
+  .sub{ font:600 10.5px -apple-system,"Segoe UI",Roboto,Arial,sans-serif; fill:var(--muted); }
+  .lead{ stroke:var(--blue); stroke-width:1.6; fill:none; }
+  .dot{ fill:var(--blue); }
+
+  .steps{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; padding:6px 18px 4px; }
+  @media (max-width:640px){ .steps{ grid-template-columns:1fr; } }
+  .step{ border:1px solid var(--line); border-radius:10px; padding:10px 12px; display:flex; gap:10px; align-items:flex-start; }
+  .step .n{ flex:0 0 26px; height:26px; border-radius:50%; background:var(--blue); color:#fff;
+            font-weight:800; font-size:14px; display:flex; align-items:center; justify-content:center; }
+  .step b{ display:block; font-size:13px; }
+  .step span{ font-size:12.5px; color:var(--muted); }
+
+  .power{ display:flex; flex-wrap:wrap; gap:8px; padding:10px 18px 18px; }
+  .chip{ flex:1 1 220px; border-radius:9px; padding:9px 12px; font-size:12.5px; font-weight:600;
+         background:#f3f6f9; border:1px solid var(--line); }
+  .chip b{ display:block; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--blue); margin-bottom:1px; }
+
+  footer{ padding:0 18px 16px; color:var(--muted); font-size:11.5px; }
+  @media print{ body{ background:#fff; } .sheet{ box-shadow:none; margin:0; max-width:none; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <header>
+    <div class="ribbon">QUICK&nbsp;START</div>
+    <h1>StickS3 Tuner</h1>
+    <p>Chromatic tuner &middot; one-page quick start</p>
+    <div class="logo">&#9834; TUNER</div>
+  </header>
+
+  <div class="diagrams">
+
+    <!-- ============ DEVICE ============ -->
+    <figure>
+      <svg viewBox="0 0 400 340" role="img" aria-label="StickS3 device with controls labelled">
+        <!-- body (real StickS3 is ~48 x 24 mm, about 2:1) -->
+        <rect x="148" y="70" width="104" height="208" rx="16" fill="#2b2f36" stroke="#15171c" stroke-width="2"/>
+        <!-- screen -->
+        <rect x="164" y="86" width="72" height="120" rx="6" fill="#050505"/>
+        <text x="169" y="100" font-size="7" fill="#9aa3ad">A=442</text>
+        <text x="231" y="100" text-anchor="end" font-size="7" font-weight="700" fill="#34d058">85%</text>
+        <text x="200" y="141" text-anchor="middle" font-size="24" font-weight="800" fill="#ffaa00">A4</text>
+        <line x1="172" y1="160" x2="228" y2="160" stroke="#444" stroke-width="3" stroke-linecap="round"/>
+        <line x1="200" y1="154" x2="200" y2="166" stroke="#888" stroke-width="1.6"/>
+        <line x1="191" y1="153" x2="191" y2="167" stroke="#ffaa00" stroke-width="3" stroke-linecap="round"/>
+        <text x="170" y="164" font-size="7" fill="#888">&#9837;</text>
+        <text x="230" y="164" text-anchor="end" font-size="7" fill="#888">&#9839;</text>
+        <text x="200" y="185" text-anchor="middle" font-size="7" fill="#fff">440.7 Hz</text>
+        <!-- KEY1 (blue front button) -->
+        <rect x="178" y="224" width="44" height="18" rx="9" fill="#1f9dff"/>
+        <!-- KEY2 (side nub) -->
+        <rect x="252" y="132" width="7" height="26" rx="2" fill="#1a1d23"/>
+        <!-- power nub (left) -->
+        <rect x="141" y="222" width="7" height="24" rx="2" fill="#1a1d23"/>
+        <!-- mic + usb-c -->
+        <circle cx="226" cy="264" r="3" fill="#666"/>
+        <rect x="184" y="270" width="32" height="10" rx="2" fill="#0c0c0c"/>
+
+        <!-- ===== callouts ===== -->
+        <!-- DISPLAY (left) -->
+        <polyline class="lead" points="164,112 128,112"/><circle class="dot" cx="164" cy="112" r="2.4"/>
+        <text x="122" y="109" text-anchor="end" class="lbl">DISPLAY</text>
+        <text x="122" y="121" text-anchor="end" class="sub">note &middot; cents</text>
+        <!-- POWER (left) -->
+        <polyline class="lead" points="141,234 124,234"/><circle class="dot" cx="141" cy="234" r="2.4"/>
+        <text x="118" y="231" text-anchor="end" class="lbl">POWER</text>
+        <text x="118" y="243" text-anchor="end" class="sub">press: on &middot; 2&#215;: off</text>
+        <!-- USB-C (left, bottom) -->
+        <polyline class="lead" points="190,278 160,296 124,296"/><circle class="dot" cx="190" cy="278" r="2.4"/>
+        <text x="118" y="293" text-anchor="end" class="lbl">USB-C</text>
+        <text x="118" y="305" text-anchor="end" class="sub">charge &middot; stays on</text>
+
+        <!-- KEY2 (right) -->
+        <polyline class="lead" points="259,145 280,145"/><circle class="dot" cx="259" cy="145" r="2.4"/>
+        <text x="286" y="141" class="lbl">KEY2 (SIDE)</text>
+        <text x="286" y="153" class="sub">tap: A4 442/440</text>
+        <!-- KEY1 (right) -->
+        <polyline class="lead" points="222,233 280,233"/><circle class="dot" cx="222" cy="233" r="2.4"/>
+        <text x="286" y="227" class="lbl">KEY1 (FRONT)</text>
+        <text x="286" y="239" class="sub">hold: play tone</text>
+        <text x="286" y="251" class="sub">tilt: bend D4&ndash;D6</text>
+        <!-- MIC (right, bottom) -->
+        <polyline class="lead" points="226,264 250,284 280,284"/><circle class="dot" cx="226" cy="264" r="2.4"/>
+        <text x="286" y="281" class="lbl">MIC</text>
+        <text x="286" y="293" class="sub">play near here</text>
+      </svg>
+      <figcaption class="cap">The device</figcaption>
+    </figure>
+
+    <!-- ============ SCREEN ============ -->
+    <figure>
+      <svg viewBox="0 0 400 340" role="img" aria-label="Tuner screen with readout labelled">
+        <!-- screen -->
+        <rect x="136" y="56" width="128" height="228" rx="12" fill="#050505" stroke="#cfd6dd" stroke-width="1.5"/>
+        <text x="147" y="82" font-size="13" font-weight="700" fill="#9aa3ad">A=442</text>
+        <text x="253" y="82" text-anchor="end" font-size="13" font-weight="800" fill="#34d058">85%</text>
+        <text x="200" y="146" text-anchor="middle" font-size="50" font-weight="800" fill="#22dd22">A4</text>
+        <text x="200" y="176" text-anchor="middle" font-size="13" fill="#fff">440.7 Hz</text>
+        <!-- meter (in tune: centred + green) -->
+        <line x1="150" y1="204" x2="250" y2="204" stroke="#444" stroke-width="5" stroke-linecap="round"/>
+        <line x1="200" y1="195" x2="200" y2="213" stroke="#888" stroke-width="2"/>
+        <line x1="200" y1="193" x2="200" y2="215" stroke="#22dd22" stroke-width="5" stroke-linecap="round"/>
+        <text x="147" y="208" font-size="12" fill="#888">&#9837;</text>
+        <text x="253" y="208" text-anchor="end" font-size="12" fill="#888">&#9839;</text>
+        <text x="200" y="234" text-anchor="middle" font-size="12" fill="#fff">0 cents</text>
+        <!-- history -->
+        <rect x="146" y="248" width="108" height="30" rx="4" fill="#101010" stroke="#333"/>
+        <polyline points="152,270 166,264 180,267 194,259 208,263 222,257 236,261 248,256"
+                  fill="none" stroke="#33aaff" stroke-width="2"/>
+
+        <!-- ===== callouts ===== -->
+        <!-- REFERENCE (left) -->
+        <polyline class="lead" points="136,76 116,76"/><circle class="dot" cx="136" cy="76" r="2.4"/>
+        <text x="110" y="73" text-anchor="end" class="lbl">REFERENCE</text>
+        <text x="110" y="85" text-anchor="end" class="sub">A4 442 / 440</text>
+        <!-- NEEDLE (left) -->
+        <polyline class="lead" points="136,204 116,204"/><circle class="dot" cx="136" cy="204" r="2.4"/>
+        <text x="110" y="201" text-anchor="end" class="lbl">NEEDLE</text>
+        <text x="110" y="213" text-anchor="end" class="sub">&#9837; flat &middot; &#9839; sharp</text>
+        <!-- HISTORY (left) -->
+        <polyline class="lead" points="146,263 116,263"/><circle class="dot" cx="146" cy="263" r="2.4"/>
+        <text x="110" y="260" text-anchor="end" class="lbl">HISTORY</text>
+        <text x="110" y="272" text-anchor="end" class="sub">last few seconds</text>
+
+        <!-- BATTERY (right) -->
+        <polyline class="lead" points="264,76 284,76"/><circle class="dot" cx="264" cy="76" r="2.4"/>
+        <text x="290" y="80" class="lbl">BATTERY</text>
+        <!-- NOTE (right) -->
+        <polyline class="lead" points="236,130 284,130"/><circle class="dot" cx="236" cy="130" r="2.4"/>
+        <text x="290" y="126" class="lbl">NOTE</text>
+        <text x="290" y="138" class="sub" fill="#22b03a">green = in tune</text>
+        <text x="290" y="150" class="sub" fill="#ff9f0a">amber = off pitch</text>
+        <!-- FREQUENCY (right) -->
+        <polyline class="lead" points="236,172 284,172"/><circle class="dot" cx="236" cy="172" r="2.4"/>
+        <text x="290" y="176" class="lbl">FREQUENCY</text>
+        <!-- CENTS (right) -->
+        <polyline class="lead" points="236,222 284,222"/><circle class="dot" cx="236" cy="222" r="2.4"/>
+        <text x="290" y="219" class="lbl">CENTS</text>
+        <text x="290" y="231" class="sub">how far off, &#177;</text>
+      </svg>
+      <figcaption class="cap">The screen</figcaption>
+    </figure>
+  </div>
+
+  <!-- ============ STEPS ============ -->
+  <div class="steps">
+    <div class="step"><div class="n">1</div><div><b>Play</b><span>Hold a steady note near the mic.</span></div></div>
+    <div class="step"><div class="n">2</div><div><b>Read</b><span>Needle left = flat&nbsp;&#9837;, right = sharp&nbsp;&#9839;.</span></div></div>
+    <div class="step"><div class="n">3</div><div><b>Tune</b><span>Centre it &rarr; note turns <b style="color:var(--green)">green</b> (&#177;5&#162;).</span></div></div>
+  </div>
+
+  <!-- ============ POWER ============ -->
+  <div class="power">
+    <div class="chip"><b>Screen dims</b>after 20&nbsp;s idle &mdash; play or press to brighten.</div>
+    <div class="chip"><b>Auto power-off</b>after ~2&nbsp;min &mdash; a countdown shows; tap to keep awake.</div>
+    <div class="chip"><b>On USB-C</b>charges and never auto-offs &mdash; stays on.</div>
+  </div>
+
+  <footer>
+    Set <b>A=</b> (top-left) to match your group: <b>442</b> (default) or <b>440</b>&nbsp;Hz &middot; in-tune window &#177;5&nbsp;cents &middot; full guide: <code>user-guide.html</code>
+  </footer>
+
+</div>
+</body>
+</html>

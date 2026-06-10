@@ -3,12 +3,21 @@
 A portable chromatic instrument tuner for the **M5Stack StickS3** (ESP32-S3-PICO-1-N8R8), built on ESP-IDF v6.0.1.
 
 ```
-mic (ES8311 / I2S) -> YIN pitch detection -> nearest note + cents -> LCD (LVGL)
+mic (ES8311 / I2S) -> FFT autocorrelation pitch -> nearest note + cents -> LCD (LVGL)
 ```
 
 The screen shows the nearest note (e.g. `A4`), a centered cents bar, and the detected
 frequency. It turns **green** when within ±5 cents, amber when off pitch, and shows
 `--` when no note is present. Works for guitar, bass, ukulele, voice, etc.
+
+## Quick start
+
+<!-- docs/quick-start.png is rendered from docs/quick-start.html (headless Chrome,
+     --force-device-scale-factor=2, then cropped to the card). Re-render if the HTML changes. -->
+![StickS3 Tuner — quick start](docs/quick-start.png)
+
+*Interactive: [`docs/quick-start.html`](docs/quick-start.html) (this one-pager) ·
+[`docs/user-guide.html`](docs/user-guide.html) (fuller end-user guide). For players — no build details.*
 
 ## Layout
 
