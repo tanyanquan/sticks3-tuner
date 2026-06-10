@@ -1,0 +1,19 @@
+# ESP Launchpad config for the StickS3 Tuner — browser-based flashing (Web Serial).
+#
+# Launch:
+#   https://espressif.github.io/esp-launchpad/?flashConfigURL=https://raw.githubusercontent.com/tanyanquan/sticks3-tuner/main/launchpad.toml
+#
+# `image.esp32-s3` is a SINGLE merged binary (bootloader + partition table + app)
+# flashed at 0x0. Build it and attach it to a GitHub Release as an asset named
+# exactly `sticks3-tuner-esp32s3.bin` — see README → "Flash it in your browser".
+
+esp_toml_version = 1.0
+firmware_images_url = "https://github.com/tanyanquan/sticks3-tuner/releases/latest/download/"
+
+supported_apps = ["sticks3-tuner"]
+
+[sticks3-tuner]
+chipsets = ["ESP32-S3"]
+image.esp32-s3 = "sticks3-tuner-esp32s3.bin"
+description = "StickS3 Tuner — a chromatic instrument tuner for the M5Stack StickS3 (ESP32-S3)."
+console_baudrate = 115200

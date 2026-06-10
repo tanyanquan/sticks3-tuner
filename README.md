@@ -19,6 +19,17 @@ frequency. It turns **green** when within ±5 cents, amber when off pitch, and s
 *Interactive: [`docs/quick-start.html`](docs/quick-start.html) (this one-pager) ·
 [`docs/user-guide.html`](docs/user-guide.html) (fuller end-user guide). For players — no build details.*
 
+## Flash it in your browser ⚡
+
+No toolchain needed — flash a StickS3 straight from Chrome or Edge over USB with **ESP Launchpad**:
+
+[![Flash with ESP Launchpad](https://img.shields.io/badge/Flash-ESP%20Launchpad-E8362D?logo=espressif&logoColor=white)](https://espressif.github.io/esp-launchpad/?flashConfigURL=https://raw.githubusercontent.com/tanyanquan/sticks3-tuner/main/launchpad.toml)
+
+Plug in the StickS3, click **Connect**, choose its serial port, then **Flash** — it
+writes the prebuilt firmware over Web Serial. Config lives in [`launchpad.toml`](launchpad.toml);
+the binary is the latest [GitHub Release](https://github.com/tanyanquan/sticks3-tuner/releases)
+asset (see [Publishing a web-flash build](#publishing-a-web-flash-build) to cut one).
+
 ## Layout
 
 | File | Role |
@@ -44,6 +55,24 @@ idf.py set-target esp32s3
 idf.py build
 idf.py -p COMx flash monitor      # replace COMx with the StickS3 port
 ```
+
+### Publishing a web-flash build
+
+The browser button above flashes a single **merged** image (bootloader + partition
+table + app, written at `0x0`) attached to the latest GitHub Release. To cut one:
+
+```sh
+idf.py set-target esp32s3
+idf.py build
+idf.py merge-bin -o sticks3-tuner-esp32s3.bin     # one image, flashed at 0x0
+```
+
+Then publish a [GitHub Release](https://github.com/tanyanquan/sticks3-tuner/releases/new)
+and upload that file as an asset named **exactly** `sticks3-tuner-esp32s3.bin` (it must
+match `image.esp32-s3` in [`launchpad.toml`](launchpad.toml)). `firmware_images_url`
+points at `releases/latest/download/`, so each new release updates the button
+automatically. The config and binaries are fetched over HTTPS with CORS, which
+`raw.githubusercontent.com` and GitHub release assets both allow.
 
 ## On-device tuning knobs
 
