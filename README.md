@@ -19,6 +19,18 @@ frequency. It turns **green** when within ±5 cents, amber when off pitch, and s
 *Interactive: [`docs/quick-start.html`](docs/quick-start.html) (this one-pager) ·
 [`docs/user-guide.html`](docs/user-guide.html) (fuller end-user guide). For players — no build details.*
 
+## Flash it in your browser ⚡
+
+No toolchain needed — flash a StickS3 straight from Chrome or Edge over USB with **ESP Launchpad**:
+
+[![Flash with ESP Launchpad](https://img.shields.io/badge/Flash-ESP%20Launchpad-E8362D?logo=espressif&logoColor=white)](https://espressif.github.io/esp-launchpad/?flashConfigURL=https://tanyanquan.github.io/sticks3-tuner/launchpad.toml)
+
+Plug in the StickS3, click **Connect**, choose its serial port, then **Flash** — it
+writes the prebuilt firmware over Web Serial. The config and binary are served from
+**GitHub Pages** (the [`gh-pages`](https://github.com/tanyanquan/sticks3-tuner/tree/gh-pages)
+branch), which sends the CORS headers the in-browser flasher needs. See
+[Publishing a web-flash build](#publishing-a-web-flash-build) to update it.
+
 ## Layout
 
 | File | Role |
@@ -44,6 +56,29 @@ idf.py set-target esp32s3
 idf.py build
 idf.py -p COMx flash monitor      # replace COMx with the StickS3 port
 ```
+
+### Publishing a web-flash build
+
+The browser button flashes a single **merged** image (bootloader + partition table +
+app, written at `0x0`), served from GitHub Pages on the
+[`gh-pages`](https://github.com/tanyanquan/sticks3-tuner/tree/gh-pages) branch. (Pages
+sends the CORS headers the in-browser flasher needs — GitHub *Release* asset downloads
+don't, so they can't be fetched by esptool-js.) To update the firmware:
+
+```sh
+idf.py set-target esp32s3
+idf.py build
+idf.py merge-bin -o sticks3-tuner-esp32s3.bin     # one image, flashed at 0x0
+```
+
+Replace `sticks3-tuner-esp32s3.bin` on the `gh-pages` branch with the new build and
+push — the file name must match `image.esp32s3` in
+[`launchpad.toml`](https://github.com/tanyanquan/sticks3-tuner/blob/gh-pages/launchpad.toml)
+(hyphen-less chip key, per ESP Launchpad).
+
+**One-time setup:** in repo **Settings → Pages**, set the source to *Deploy from a
+branch* → `gh-pages` / `/ (root)`. The site then serves at
+`https://tanyanquan.github.io/sticks3-tuner/`.
 
 ## On-device tuning knobs
 
