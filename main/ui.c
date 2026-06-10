@@ -296,12 +296,12 @@ static void build_screen(void)
     lv_obj_t *flat = lv_label_create(scr);
     lv_obj_set_style_text_color(flat, lv_color_hex(0x888888), 0);
     lv_label_set_text(flat, "b");
-    lv_obj_align(flat, LV_ALIGN_TOP_LEFT, 6, 114);
+    lv_obj_align(flat, LV_ALIGN_TOP_LEFT, 6, 96);   /* above the needle (top at y=112) */
 
     lv_obj_t *sharp = lv_label_create(scr);
     lv_obj_set_style_text_color(sharp, lv_color_hex(0x888888), 0);
     lv_label_set_text(sharp, "#");
-    lv_obj_align(sharp, LV_ALIGN_TOP_RIGHT, -6, 114);
+    lv_obj_align(sharp, LV_ALIGN_TOP_RIGHT, -6, 96);   /* above the needle (top at y=112) */
 
     s_cents_label = lv_label_create(scr);
     lv_obj_set_style_text_color(s_cents_label, lv_color_white(), 0);
