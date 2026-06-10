@@ -49,6 +49,7 @@ static const char *TAG = "power";
 #define AW8737_PYG  3
 
 #define PWR_CFG_LDO_EN     (1u << 2)
+#define PWR_CFG_5V_BOOST   (1u << 3)   /* PWR_CFG[3] "5VIN/OUT": 1 = 5V boost (GROVE_5V) on */
 #define HOLD_CFG_LDO_HOLD  (1u << 5)
 #define L3B_BIT            (1u << BOARD_PMIC_L3B_PYG)   /* PMIC GPIO2 -> L3B */
 
@@ -126,6 +127,13 @@ esp_err_t power_speaker(bool on)
     pmic_update(REG_GPIO_MODE,  bit, true);    /* output */
     pmic_update(REG_GPIO_DRV,   bit, false);   /* low drive */
     return pmic_update(REG_GPIO_OUT, bit, on); /* high = amp on */
+}
+
+esp_err_t power_5v_boost(bool on)
+{
+    /* DCDC_5V_EN is a dedicated PMIC output pin (not a GPIO), driven by
+     * PWR_CFG[3]. Setting it brings up the GROVE_5V rail that feeds IR TX/RX. */
+    return pmic_update(REG_PWR_CFG, PWR_CFG_5V_BOOST, on);
 }
 
 bool power_external_present(void)

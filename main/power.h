@@ -15,6 +15,12 @@ void power_i2c_scan(i2c_master_bus_handle_t bus);
 /* Enable/mute the AW8737 speaker amplifier via the PMIC. */
 esp_err_t power_speaker(bool on);
 
+/* Enable/disable the M5PM1 5V boost (DCDC_5V_EN, PWR_CFG[3]). This is the
+ * GROVE_5V rail, which on the StickS3 powers BOTH the IR transmitter and the
+ * IR receiver module. It is OFF by default at boot, so IR TX/RX is dead until
+ * this is asserted. */
+esp_err_t power_5v_boost(bool on);
+
 /* Battery charge level 0..100, or -1 if it can't be read. */
 int power_battery_percent(void);
 

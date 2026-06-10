@@ -7,5 +7,5 @@
  * it pops the music-note emoji on screen (ui_show_emoji). */
 esp_err_t ir_init(void);
 
-/* Transmit the magic signature (called from the special "prank" mode). */
+/* Transmit the magic signature once (called from the special "prank" mode). */
 void ir_send_signature(void);

@@ -7,9 +7,11 @@
  */
 #include "ir.h"
 #include "ui.h"
+#include "power.h"
 #include "ir_nec_encoder.h"
 #include "driver/rmt_tx.h"
 #include "driver/rmt_rx.h"
+#include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
@@ -104,15 +106,30 @@ static void ir_rx_task(void *arg)
 void ir_send_signature(void)
 {
     if (!s_tx || !s_encoder) {
+        ESP_LOGW(TAG, "IR TX not initialised (ir_init failed?) — nothing sent");
         return;
     }
     ir_nec_scan_code_t code = { .address = SIG_ADDR, .command = SIG_CMD };
     rmt_transmit_config_t tx_cfg = { .loop_count = 0 };
-    rmt_transmit(s_tx, s_encoder, &code, sizeof(code), &tx_cfg);
+    esp_err_t err = rmt_transmit(s_tx, s_encoder, &code, sizeof(code), &tx_cfg);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "rmt_transmit failed: %s", esp_err_to_name(err));
+    }
 }
 
 esp_err_t ir_init(void)
 {
+    /* The IR transceiver (both TX LED and RX module) is powered from the
+     * GROVE_5V rail, which is the PMIC's 5V boost — OFF by default at boot.
+     * Without this, GPIO46 toggles a driver into a dead LED and the RX module
+     * is unpowered, so nothing transmits or receives. */
+    ESP_RETURN_ON_ERROR(power_5v_boost(true), TAG, "5V boost (GROVE_5V) for IR");
+
+    /* M5 docs: the speaker amp must be OFF for the IR receiver to work (they
+     * share the daughterboard / 5V rail). The amp is only switched on while a
+     * tone plays, but make the idle/listening state deterministic here. */
+    power_speaker(false);
+
     /* RX channel. */
     rmt_rx_channel_config_t rx_cfg = {
         .clk_src = RMT_CLK_SRC_DEFAULT,
@@ -144,6 +161,13 @@ esp_err_t ir_init(void)
 
     ESP_RETURN_ON_ERROR(rmt_enable(s_tx), TAG, "tx enable");
     ESP_RETURN_ON_ERROR(rmt_enable(s_rx), TAG, "rx enable");
+
+    /* The RMT driver leaves the RX pad without a pull. The daughterboard IR
+     * receiver doesn't drive GPIO42 hard enough on its own, so without a
+     * pull-up the line floats and the RMT receiver sees no edges (no rx-done
+     * events at all). Force the internal pull-up so it idles high and the
+     * demodulator can pull it low on a carrier burst. */
+    gpio_set_pull_mode((gpio_num_t)IR_RX_GPIO, GPIO_PULLUP_ONLY);
 
     xTaskCreate(ir_rx_task, "ir_rx", 4096, NULL, 4, NULL);
     ESP_LOGI(TAG, "IR ready (TX %d, RX %d)", IR_TX_GPIO, IR_RX_GPIO);
