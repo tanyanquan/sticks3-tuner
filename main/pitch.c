@@ -5,13 +5,20 @@
  *     r = IFFT(|FFT(x)|^2)
  * using esp-dsp's SIMD-optimized radix-2 FFT (dsps_fft2r_fc32) on the ESP32-S3
  * vector unit. This is O(N log N) instead of YIN's O(N^2), which is what lets
- * us afford a long 4096-point window for better sensitivity.
+ * us afford a long 4096-sample window for better sensitivity.
+ *
+ * The window is zero-padded to twice its length before the transform so that
+ * IFFT(|FFT(x)|^2) yields the LINEAR autocorrelation. Without the padding the
+ * FFT's implicit periodicity wraps the window's tail into its head, giving a
+ * *circular* autocorrelation whose peak is distorted (a small cents bias) and
+ * which can spawn spurious/octave peaks.
  *
  * Pitch = first strong peak of the normalized autocorrelation r[tau]/r[0]
  * (a McLeod-style clarity measure). Picking the lowest-lag strong peak avoids
  * sub-octave errors; the peak height gives a natural 0..1 confidence.
  */
 #include <math.h>
+#include <string.h>
 #include "pitch.h"
 #include "audio.h"
 #include "esp_dsp.h"
@@ -23,7 +30,10 @@
 #define CLARITY_GATE    0.60f   /* min normalized-autocorrelation peak height */
 #define PEAK_FRACTION   0.80f   /* accept the first peak >= this * global max */
 
-#define FFT_N           PITCH_WINDOW   /* complex FFT size (power of two) */
+#define WIN_N           PITCH_WINDOW         /* mic samples per analysis window */
+/* Zero-pad the window to 2x its length so IFFT(|FFT|^2) is the linear (not
+ * circular) autocorrelation. Must be a power of two and <= CONFIG_DSP_MAX_FFT_SIZE. */
+#define FFT_N           (2 * PITCH_WINDOW)   /* zero-padded complex FFT size */
 
 static const char *TAG = "pitch";
 
@@ -45,44 +55,47 @@ esp_err_t pitch_init(void)
 pitch_result_t pitch_detect(const int16_t *samples, size_t n)
 {
     pitch_result_t out = { .voiced = false, .freq_hz = 0.0f, .confidence = 0.0f };
-    const int N = FFT_N;
-    if (!s_ready || n < (size_t)N) {
+    if (!s_ready || n < (size_t)WIN_N) {
         return out;
     }
 
-    /* DC mean + energy (in int16 units, for the silence gate). */
+    /* DC mean (in int16 units) over the analysis window. */
     float mean = 0.0f;
-    for (int i = 0; i < N; i++) {
+    for (int i = 0; i < WIN_N; i++) {
         mean += samples[i];
     }
-    mean /= (float)N;
+    mean /= (float)WIN_N;
 
+    /* Load the DC-removed window into the low half (scaled to ~[-1,1] for float
+     * precision) and accumulate energy for the silence gate. */
     double energy = 0.0;
-    for (int i = 0; i < N; i++) {
+    for (int i = 0; i < WIN_N; i++) {
         float v = (float)samples[i] - mean;
         energy += (double)v * v;
-        /* Normalize to ~[-1,1] when loading the FFT buffer for float precision. */
         s_cf[2 * i]     = v * (1.0f / 32768.0f);
         s_cf[2 * i + 1] = 0.0f;
     }
-    float rms = sqrtf((float)(energy / N));
+    /* Zero-pad the upper half -> linear (not circular) autocorrelation. */
+    memset(&s_cf[2 * WIN_N], 0, sizeof(float) * 2 * (FFT_N - WIN_N));
+
+    float rms = sqrtf((float)(energy / WIN_N));
     if (rms < RMS_GATE) {
         return out;   /* too quiet */
     }
 
     /* Forward FFT, then power spectrum |X|^2 (real), then FFT again — for a real
      * even-symmetric spectrum that yields the autocorrelation in the real part. */
-    dsps_fft2r_fc32(s_cf, N);
-    dsps_bit_rev_fc32(s_cf, N);
-    for (int k = 0; k < N; k++) {
+    dsps_fft2r_fc32(s_cf, FFT_N);
+    dsps_bit_rev_fc32(s_cf, FFT_N);
+    for (int k = 0; k < FFT_N; k++) {
         float re = s_cf[2 * k];
         float im = s_cf[2 * k + 1];
         s_cf[2 * k]     = re * re + im * im;
         s_cf[2 * k + 1] = 0.0f;
     }
-    dsps_fft2r_fc32(s_cf, N);
-    dsps_bit_rev_fc32(s_cf, N);
-    /* r[tau] is now s_cf[2*tau]; r[0] = s_cf[0]. */
+    dsps_fft2r_fc32(s_cf, FFT_N);
+    dsps_bit_rev_fc32(s_cf, FFT_N);
+    /* r[tau] (linear autocorrelation) is now s_cf[2*tau]; r[0] = s_cf[0]. */
 
     float r0 = s_cf[0];
     if (r0 <= 0.0f) {
@@ -91,8 +104,8 @@ pitch_result_t pitch_detect(const int16_t *samples, size_t n)
 
     int min_tau = (int)(AUDIO_SAMPLE_RATE / PITCH_MAX_HZ);   /* ~8 */
     int max_tau = (int)(AUDIO_SAMPLE_RATE / PITCH_MIN_HZ);   /* ~582 */
-    if (max_tau > N / 2) {
-        max_tau = N / 2;
+    if (max_tau > WIN_N - 1) {
+        max_tau = WIN_N - 1;   /* valid linear-lag range is [0, WIN_N) */
     }
 
     /* Skip the zero-lag main lobe: a real tone makes the autocorrelation dip

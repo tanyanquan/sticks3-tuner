@@ -58,8 +58,9 @@ These depend on the exact panel/board revision — adjust if needed and rebuild:
   (esp-dsp SIMD) over a 4096-sample window, sliding by `HOP_SAMPLES` (~15 updates/s).
   To pick up weaker signals, lower `RMS_GATE` / `CLARITY_GATE` in `pitch.c` or raise
   `MIC_GAIN_DB`. To reject noise blips, raise them. `HOLD_FRAMES` in `sticks3_tuner.c`
-  controls how long a note lingers as a string decays; `PITCH_WINDOW` (must stay a
-  power of two, and `<= CONFIG_DSP_MAX_FFT_SIZE`) trades latency for low-note SNR.
+  controls how long a note lingers as a string decays; `PITCH_WINDOW` (power of
+  two; zero-padded to a `2*PITCH_WINDOW` FFT for a linear autocorrelation, so keep
+  `2*PITCH_WINDOW <= CONFIG_DSP_MAX_FFT_SIZE`) trades latency for low-note SNR.
 
 ## Controls
 

@@ -6,9 +6,10 @@
 #include <stdbool.h>
 #include "esp_err.h"
 
-/* Analysis window length in samples. Must be a power of two (FFT). At 16 kHz a
- * 4096-point window (256 ms) resolves fundamentals down to ~27 Hz with strong
- * SNR averaging for weak/low notes. */
+/* Analysis window length in samples (power of two). At 16 kHz a 4096-sample
+ * window (256 ms) resolves fundamentals down to ~27 Hz with strong SNR averaging
+ * for weak/low notes. The estimator zero-pads this to a 2*PITCH_WINDOW FFT for a
+ * linear autocorrelation, so keep 2*PITCH_WINDOW <= CONFIG_DSP_MAX_FFT_SIZE. */
 #define PITCH_WINDOW   4096
 
 typedef struct {

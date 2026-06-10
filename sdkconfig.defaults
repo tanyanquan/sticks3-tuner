@@ -32,5 +32,7 @@ CONFIG_LV_FONT_MONTSERRAT_48=y
 # Give app_main a roomy stack (float math during init/logging)
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
 
-# esp-dsp: allow the 4096-point FFT used by the pitch detector
-CONFIG_DSP_MAX_FFT_SIZE=4096
+# esp-dsp: the pitch detector zero-pads its 4096-sample window to an 8192-point
+# FFT (for a linear, not circular, autocorrelation), so allow up to 8192.
+# NOTE: this is a Kconfig *choice* — select the option symbol, not the derived int.
+CONFIG_DSP_MAX_FFT_SIZE_8192=y
